@@ -633,7 +633,7 @@
     "renameError": "名前の変更に失敗しました",
     "renameErrorNum": "選択した {total} 件中 {count} 件の名前変更に失敗しました",
     "renameErrorInfo": "名前の変更に失敗：{err}",
-    "exists": "対象の名前が既に存在します：{name}",
+    "exists": "対象の名前 {name} は既に存在します",
     "notExists": "{folder} に存在しなくなりました",
     "renameNothing": "名前を変更するファイルがありません",
     "undoSuccess": "元に戻しました",
@@ -686,6 +686,10 @@
     "tvFilterNum": "動画以外のファイルを {count} 個削除しました",
     "csvExit": "CSV 名前変更を終了しました",
     "csvExitInfo": "CSV 名前変更は映画モード・日付変更と同時に使用できません。対応表をクリアしました",
-    "taskDone": "タスクが完了しました。ソフトウェアで確認してください"
+    "taskDone": "タスクが完了しました。ソフトウェアで確認してください",
+    "errorDetailName": "ファイル名",
+    "errorDetailReason": "理由",
+    "restoreGone": "ファイルが存在しません",
+    "restoreNameTaken": "元の名前が使用されています"
   }
 }

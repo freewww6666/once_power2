@@ -1,8 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:easy_localization/easy_localization.dart';
+
 import 'package:once_power/core/app_dir.dart';
 import 'package:once_power/core/file_move.dart';
+import 'package:once_power/constant/l10n.dart';
+import 'package:once_power/model/notification.dart';
 import 'package:path/path.dart' as p;
 
 /// 操作流水：可恢复的「旧路径 → 新路径」，**不是**诊断日志。
@@ -70,6 +74,7 @@ class RestoreResult {
     this.conflict = 0,
     this.failed = 0,
     this.cancelled = false,
+    this.failures = const <ErrorEntry>[],
   });
 
   /// 恢复成功的旧路径，调用方可以直接拿去重新加进列表。
@@ -86,6 +91,9 @@ class RestoreResult {
 
   /// 用户中途点了取消：已经搬回去的照算，剩下的留在原处。
   final bool cancelled;
+
+  /// 每条失败的文件名与原因，供通知详情列出「哪一条、为什么」。
+  final List<ErrorEntry> failures;
 
   int get skipped => missing + conflict + failed;
 }
@@ -285,6 +293,7 @@ Future<RestoreResult> restoreRecords(
     for (final RenameRecord e in items) _key(e.to),
   };
   final List<RenameRecord> ready = <RenameRecord>[];
+  final List<ErrorEntry> failures = <ErrorEntry>[];
   int missing = 0;
   int conflict = 0;
 
@@ -292,10 +301,22 @@ Future<RestoreResult> restoreRecords(
     if (p.equals(item.from, item.to)) continue;
     if (!await _exists(item.to)) {
       missing++;
+      failures.add(
+        ErrorEntry(
+          name: p.basename(item.from),
+          reason: tr(AppL10n.notifyRestoreGone),
+        ),
+      );
       continue;
     }
     if (await _exists(item.from) && !vacated.contains(_key(item.from))) {
       conflict++;
+      failures.add(
+        ErrorEntry(
+          name: p.basename(item.from),
+          reason: tr(AppL10n.notifyRestoreNameTaken),
+        ),
+      );
       continue;
     }
     ready.add(item);
@@ -304,7 +325,11 @@ Future<RestoreResult> restoreRecords(
   final int total = ready.length;
   onProgress?.call(0, total, 0, 0);
   if (ready.isEmpty) {
-    return RestoreResult(missing: missing, conflict: conflict);
+    return RestoreResult(
+      missing: missing,
+      conflict: conflict,
+      failures: failures,
+    );
   }
 
   // 先全改成临时名再往旧名搬：直接搬的话互换成对的文件会互相覆盖。
@@ -316,10 +341,20 @@ Future<RestoreResult> restoreRecords(
     final bool directory =
         await FileSystemEntity.type(item.to) == FileSystemEntityType.directory;
     final String temp = _tempPath(item.to);
-    if (await _rename(item.to, temp) == null) {
+    final Object? renameError = await _rename(item.to, temp);
+    if (renameError == null) {
       temps.add((item, temp, directory));
     } else {
       failed++;
+      failures.add(
+        ErrorEntry(
+          name: p.basename(item.to),
+          reason: tr(
+            AppL10n.notifyRenameErrorInfo,
+            namedArgs: <String, String>{'err': '$renameError'},
+          ),
+        ),
+      );
     }
   }
 
@@ -351,6 +386,15 @@ Future<RestoreResult> restoreRecords(
     if (folderError != null) {
       await _rename(temp, item.to);
       failed++;
+      failures.add(
+        ErrorEntry(
+          name: p.basename(item.from),
+          reason: tr(
+            AppL10n.notifyCreateFolderFailed,
+            namedArgs: <String, String>{'err': '$folderError'},
+          ),
+        ),
+      );
       done++;
       onProgress?.call(done, total, 0, 0);
       continue;
@@ -373,9 +417,18 @@ Future<RestoreResult> restoreRecords(
       await putBack(i);
       cancelled = true;
       break;
-    } catch (_) {
+    } catch (error) {
       await _rename(temp, item.to);
       failed++;
+      failures.add(
+        ErrorEntry(
+          name: p.basename(item.from),
+          reason: tr(
+            AppL10n.notifyMoveFailed,
+            namedArgs: <String, String>{'err': '$error'},
+          ),
+        ),
+      );
     }
     done++;
     onProgress?.call(done, total, 0, 0);
@@ -393,6 +446,7 @@ Future<RestoreResult> restoreRecords(
     conflict: conflict,
     failed: failed,
     cancelled: cancelled,
+    failures: failures,
   );
 }
 

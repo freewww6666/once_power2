@@ -267,7 +267,14 @@ RenameFailure _failure(String path, String target, Object error) {
 }
 
 /// 目标名已经被别的条目占了，又没有开「同名时自动重命名」。
-RenameFailure _existsFailure(String path, String target) => RenameFailure(
-  original: p.basename(path),
-  message: tr(AppL10n.notifyExists, namedArgs: {'name': p.basename(target)}),
-);
+RenameFailure _existsFailure(String path, String target) {
+  final String name = p.basename(target);
+  return RenameFailure(
+    original: p.basename(path),
+    message: tr(
+      AppL10n.notifyExists,
+      namedArgs: <String, String>{'name': name},
+    ),
+    highlight: name,
+  );
+}

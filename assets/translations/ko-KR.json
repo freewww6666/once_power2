@@ -633,7 +633,7 @@
     "renameError": "이름 변경 실패",
     "renameErrorNum": "선택한 {total}개 중 {count}개 이름 변경 실패",
     "renameErrorInfo": "이름 변경 실패: {err}",
-    "exists": "대상 이름이 이미 있습니다: {name}",
+    "exists": "대상 이름 {name} 이(가) 이미 있습니다",
     "notExists": "{folder} 에 더 이상 없습니다",
     "renameNothing": "이름을 바꿀 파일이 없습니다",
     "undoSuccess": "되돌리기 성공",
@@ -686,6 +686,10 @@
     "tvFilterNum": "동영상이 아닌 파일 {count}개를 제거했습니다",
     "csvExit": "CSV 이름 바꾸기를 종료했습니다",
     "csvExitInfo": "CSV 이름 바꾸기는 영화 모드·날짜 변경과 함께 쓸 수 없습니다. 대응표를 비웠습니다",
-    "taskDone": "작업이 완료되었습니다. 프로그램에서 확인하세요"
+    "taskDone": "작업이 완료되었습니다. 프로그램에서 확인하세요",
+    "errorDetailName": "파일 이름",
+    "errorDetailReason": "이유",
+    "restoreGone": "파일이 더 이상 존재하지 않습니다",
+    "restoreNameTaken": "원래 이름이 이미 사용 중입니다"
   }
 }

@@ -670,4 +670,8 @@ class AppL10n {
   static const String notifyCSVExit = 'notify.csvExit';
   static const String notifyCSVExitInfo = 'notify.csvExitInfo';
   static const String notifyTaskDone = 'notify.taskDone';
+  static const String notifyErrorDetailName = 'notify.errorDetailName';
+  static const String notifyErrorDetailReason = 'notify.errorDetailReason';
+  static const String notifyRestoreGone = 'notify.restoreGone';
+  static const String notifyRestoreNameTaken = 'notify.restoreNameTaken';
 }

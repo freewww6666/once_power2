@@ -633,7 +633,7 @@
     "renameError": "重命名失败",
     "renameErrorNum": "选中 {total} 个中 {count} 个重命名失败",
     "renameErrorInfo": "重命名失败：{err}",
-    "exists": "目标名称已存在：{name}",
+    "exists": "目标名 {name} 已存在",
     "notExists": "在 {folder} 中已不存在",
     "renameNothing": "没有需要重命名的文件",
     "undoSuccess": "已成功撤销",
@@ -686,6 +686,10 @@
     "tvFilterNum": "已移除 {count} 个非视频文件",
     "csvExit": "已退出 CSV 改名",
     "csvExitInfo": "CSV 改名与影视模式、修改文件日期互斥，映射表已清空",
-    "taskDone": "任务已完成，请前往软件查看"
+    "taskDone": "任务已完成，请前往软件查看",
+    "errorDetailName": "文件名",
+    "errorDetailReason": "原因",
+    "restoreGone": "文件已不存在",
+    "restoreNameTaken": "原名已被占用"
   }
 }

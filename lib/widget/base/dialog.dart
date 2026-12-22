@@ -104,6 +104,9 @@ class const EasyDialog({
   ///
   /// 内容是多行输入框时要关掉：Enter 在那里是换行，不能被抢去保存。
   final bool submitOnEnter = true,
+
+  /// 只读弹窗（比如错误详情）只留一个主按钮时传 true，隐藏左下角的「取消」。
+  final bool hideCancel = false,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -146,14 +149,16 @@ class const EasyDialog({
                 children: [
                   ?extraButton,
                   const Spacer(),
-                  TextButton(
-                    onPressed: () {
-                      onCancel?.call();
-                      Navigator.of(context).pop();
-                    },
-                    child: Text(context.tr(AppL10n.dialogCancel)),
-                  ),
-                  const SizedBox(width: AppNumber.spaceSmall),
+                  if (!hideCancel) ...<Widget>[
+                    TextButton(
+                      onPressed: () {
+                        onCancel?.call();
+                        Navigator.of(context).pop();
+                      },
+                      child: Text(context.tr(AppL10n.dialogCancel)),
+                    ),
+                    const SizedBox(width: AppNumber.spaceSmall),
+                  ],
                   TextButton(
                     onPressed: submit,
                     child: Text(saveLabel ?? context.tr(AppL10n.dialogSave)),

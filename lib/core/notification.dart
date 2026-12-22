@@ -5,9 +5,11 @@ import 'package:flutter_notification/flutter_notification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:once_power/constant/l10n.dart';
 import 'package:once_power/constant/number.dart';
+import 'package:once_power/core/dialog.dart' show showErrorDetailView;
 import 'package:once_power/enmu/notification.dart';
 import 'package:once_power/model/notification.dart';
 import 'package:once_power/service/notification.dart';
+import 'package:once_power/widget/base/error_text.dart';
 import 'package:once_power/widget/base/icon.dart';
 import 'package:once_power/widget/base/text.dart';
 
@@ -47,14 +49,12 @@ abstract final class NotificationTime {
 ///
 /// 只活在内存里：软件一关就没了，既不写日志也不进存储。用 ValueNotifier
 /// 是有意的 —— 错误可能在任何页面弹出，按钮靠它重建，不用到处找 ref。
-final ValueNotifier<List<String>> runtimeErrors = ValueNotifier<List<String>>(
-  <String>[],
-);
+final ValueNotifier<List<ErrorReport>> runtimeErrors =
+    ValueNotifier<List<ErrorReport>>(<ErrorReport>[]);
 
-void _recordError(NotificationType type, String title, String message) {
+void _recordError(NotificationType type, ErrorReport report) {
   if (type != NotificationType.error) return;
-  final String text = message.isEmpty ? title : '$title\n$message';
-  runtimeErrors.value = <String>[...runtimeErrors.value, text];
+  runtimeErrors.value = <ErrorReport>[...runtimeErrors.value, report];
 }
 
 /* ------------------------------ 版式与底层 ------------------------------ */
@@ -71,6 +71,10 @@ Widget _content(
   bool loading = false,
   String? progressText,
   double? progress,
+
+  /// 结构化失败明细：逐行渲染（文件名主题色、目标名红色）。
+  /// 给了它就不画 [message] 正文，标题仍保留。
+  List<ErrorEntry>? rows,
 }) {
   return Row(
     spacing: AppNumber.spaceSmall,
@@ -97,6 +101,8 @@ Widget _content(
             // 只有标题的通知很常见（错误提示的正文就是标题），别留一行空白。
             if (message.isNotEmpty)
               BaseText(message, maxLines: null, fontSize: 13),
+            // 结构化明细：只在明细区内部滚动，标题 / 概览固定可见。
+            if (rows != null) ErrorRowsView(rows),
             // 字节进度：大文件跨盘复制时条在动，用户才不会以为卡死了。
             if (progressText != null && progress != null) ...<Widget>[
               BaseText(progressText, fontSize: 12),
@@ -124,7 +130,30 @@ Duration _defaultDuration(NotificationType type) {
   }
 }
 
+/// 没有结构化报告时，把 标题/正文 兜底成一条明细，供底部浮窗和弹窗共用。
+ErrorReport _fallbackReport(String title, String message) => ErrorReport(
+  title: title,
+  entries: <ErrorEntry>[
+    ErrorEntry(name: '', reason: message.isEmpty ? title : message),
+  ],
+);
+
+/// 错误通知的点击回调：关掉卡片，再把完整明细弹成两列表格。
+///
+/// [getHandle] 传 getter 而不是当场的 handle：_show 里闭包定义时 handle 还没
+/// 从 custom 返回，点击时才有值；传值会让闭包永久持有 null。
+VoidCallback _errorTap(
+  NotificationHandle? Function() getHandle,
+  ErrorReport report,
+) => () {
+  getHandle()?.close();
+  showErrorDetailView(report);
+};
+
 /// 弹一条通知。[duration] 不传就用该语义的默认时长。
+///
+/// [report] 只在 error 时有意义：给了就逐行渲染明细、并把报告存进底部浮窗；
+/// 没给但仍要能点开看的话，用 标题/正文 兜底成一条。
 NotificationHandle _show(
   NotificationType type,
   String title,
@@ -132,14 +161,21 @@ NotificationHandle _show(
   Duration? duration,
   Object? id,
   List<NotificationAction>? actions,
+  ErrorReport? report,
 }) {
-  _recordError(type, title, message);
-  return NotificationCenter.custom(
-    _content(type, title, message),
+  final bool isError = type == NotificationType.error;
+  final ErrorReport stored = report ?? _fallbackReport(title, message);
+  if (isError) _recordError(type, stored);
+  // 闭包捕获同一个可空引用：custom 返回后赋值，点击时已非空。
+  NotificationHandle? handle;
+  handle = NotificationCenter.custom(
+    _content(type, title, report?.summary ?? message, rows: report?.entries),
     id: id,
     duration: duration ?? _defaultDuration(type),
     actions: actions,
+    onTap: isError ? _errorTap(() => handle, stored) : null,
   );
+  return handle;
 }
 
 /// 进行中：和三种提示同一套版式，左侧换成转圈，等 [_update] 收尾。
@@ -173,12 +209,21 @@ void _update(
   String message, {
   List<NotificationAction>? actions,
   Duration? duration,
+  ErrorReport? report,
 }) {
-  _recordError(type, title, message);
+  final bool isError = type == NotificationType.error;
+  final ErrorReport stored = report ?? _fallbackReport(title, message);
+  if (isError) _recordError(type, stored);
   handle.update(
-    content: _content(type, title, message),
+    content: _content(
+      type,
+      title,
+      report?.summary ?? message,
+      rows: report?.entries,
+    ),
     duration: duration ?? _defaultDuration(type),
     actions: actions,
+    onTap: isError ? _errorTap(() => handle, stored) : null,
   );
 }
 
@@ -404,14 +449,21 @@ void updateRestoreProgress(
   );
 }
 
-/// 一个文件都没恢复成功（日志里的文件都删了，或者原名都被占）。
-void finishRestoreFailedNotification(NotificationHandle handle) => _update(
-  handle,
-  NotificationType.error,
-  tr(AppL10n.logRestoreFailed),
-  tr(AppL10n.logRestoreMissing),
-  actions: const <NotificationAction>[],
-);
+/// 一个文件都没恢复成功：列出每一条失败的文件名和原因。
+void finishRestoreFailedNotification(
+  NotificationHandle handle, {
+  required List<ErrorEntry> entries,
+}) {
+  final String title = tr(AppL10n.logRestoreFailed);
+  _update(
+    handle,
+    NotificationType.error,
+    title,
+    entries.isEmpty ? tr(AppL10n.logRestoreMissing) : '',
+    actions: const <NotificationAction>[],
+    report: ErrorReport(title: title, entries: entries),
+  );
+}
 
 /// 恢复被取消：另起一条，报清已搬回的数量。
 ///
@@ -465,7 +517,7 @@ void updateRenameProgress(
   );
 }
 
-/// 收尾：全成功给成功提示，有失败给失败提示并带上第一条原因。
+/// 收尾：全成功给成功提示，有失败给失败提示并列出每一条。
 void finishRenameNotification(
   NotificationHandle handle, {
   required int total,
@@ -484,13 +536,22 @@ void finishRenameNotification(
     );
     return;
   }
-  final RenameFailure first = failures.first;
   _update(
     handle,
     NotificationType.error,
     tr(AppL10n.notifyRenameError),
-    // 具体原因只带第一条：通知是一张卡片，多几条就没地方看了。
-    '${tr(AppL10n.notifyRenameErrorNum, namedArgs: <String, String>{'total': '$total', 'count': '${failures.length}'})}\n${first.original}: ${first.message}',
+    '',
+    report: ErrorReport(
+      title: tr(AppL10n.notifyRenameError),
+      summary: tr(
+        AppL10n.notifyRenameErrorNum,
+        namedArgs: <String, String>{
+          'total': '$total',
+          'count': '${failures.length}',
+        },
+      ),
+      entries: [for (final RenameFailure f in failures) f.toEntry()],
+    ),
   );
 }
 
@@ -676,13 +737,23 @@ void finishOrganizeNotification(
     );
     return;
   }
-  final RenameFailure first = failures.first;
   _update(
     handle,
     NotificationType.error,
     tr(AppL10n.notifyOrganizeError),
-    '${tr(AppL10n.notifyOrganizeErrorNum, namedArgs: <String, String>{'total': '$total', 'count': '${failures.length}'})}\n${first.original}: ${first.message}',
+    '',
     actions: const <NotificationAction>[],
+    report: ErrorReport(
+      title: tr(AppL10n.notifyOrganizeError),
+      summary: tr(
+        AppL10n.notifyOrganizeErrorNum,
+        namedArgs: <String, String>{
+          'total': '$total',
+          'count': '${failures.length}',
+        },
+      ),
+      entries: [for (final RenameFailure f in failures) f.toEntry()],
+    ),
   );
 }
 
@@ -776,12 +847,22 @@ void finishDateModifyNotification(
     );
     return;
   }
-  final RenameFailure first = failures.first;
   _update(
     handle,
     NotificationType.error,
     tr(AppL10n.notifyDateError),
-    '${tr(AppL10n.notifyDateErrorNum, namedArgs: <String, String>{'total': '$total', 'count': '${failures.length}'})}\n${first.original}: ${first.message}',
+    '',
+    report: ErrorReport(
+      title: tr(AppL10n.notifyDateError),
+      summary: tr(
+        AppL10n.notifyDateErrorNum,
+        namedArgs: <String, String>{
+          'total': '$total',
+          'count': '${failures.length}',
+        },
+      ),
+      entries: [for (final RenameFailure f in failures) f.toEntry()],
+    ),
   );
 }
 

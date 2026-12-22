@@ -145,7 +145,7 @@ class _LogViewState extends ConsumerState<LogView> {
       return;
     }
     if (result.restored.isEmpty) {
-      finishRestoreFailedNotification(notice);
+      finishRestoreFailedNotification(notice, entries: result.failures);
       return;
     }
     final bool started = getFileInfo(

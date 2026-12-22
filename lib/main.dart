@@ -12,6 +12,7 @@ import 'package:once_power/config/language.dart';
 import 'package:once_power/constant/key.dart';
 import 'package:once_power/constant/l10n.dart';
 import 'package:once_power/constant/text.dart';
+import 'package:once_power/core/dialog.dart' show appNavigatorKey;
 import 'package:once_power/core/upload.dart';
 import 'package:once_power/enmu/app.dart';
 import 'package:once_power/provider/file.dart';
@@ -143,6 +144,7 @@ class MyApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final AppearanceSettings appearance = ref.watch(appearanceProvider);
     return MaterialApp(
+      navigatorKey: appNavigatorKey,
       title: AppText.appName,
       debugShowCheckedModeBanner: false,
       themeMode: appearance.theme.mode,

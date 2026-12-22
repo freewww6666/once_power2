@@ -7,6 +7,7 @@ import 'package:once_power/enmu/advance.dart';
 import 'package:once_power/enmu/app.dart';
 import 'package:once_power/enmu/tv.dart';
 import 'package:once_power/model/advance.dart';
+import 'package:once_power/model/notification.dart';
 import 'package:once_power/model/rule.dart';
 import 'package:once_power/model/tv.dart';
 import 'package:once_power/model/upload.dart';
@@ -30,6 +31,7 @@ import 'package:once_power/view/content/tv/tv_search_dialog.dart';
 import 'package:once_power/view/content/tv/tv_split_dialog.dart';
 import 'package:once_power/view/bottom/export_file.dart';
 import 'package:once_power/view/content/top/rule_filter.dart';
+import 'package:once_power/view/error_detail.dart';
 import 'package:once_power/view/setting/log/preview.dart';
 import 'package:once_power/view/setting/map/key_tip.dart';
 import 'package:once_power/view/setting/other/update_dialog.dart';
@@ -37,6 +39,21 @@ import 'package:once_power/view/setting/setting.dart';
 import 'package:once_power/widget/base/frosted_dialog.dart';
 
 import 'log.dart';
+
+/// 全局导航 key：通知卡片没有 BuildContext，错误点击弹窗靠它拿 context。
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
+
+/// 把一次错误的完整明细弹成两列表格。
+///
+/// 通知卡片的点击回调和底部错误浮窗都走这里，保证两处打开的是同一张表。
+void showErrorDetailView(ErrorReport report) {
+  final BuildContext? context = appNavigatorKey.currentContext;
+  if (context == null) return;
+  showFrostedDialog<void>(
+    context: context,
+    builder: (_) => ErrorDetailDialog(report: report),
+  );
+}
 
 void showAdvanceView(BuildContext context, AdvanceType action) {
   showFrostedDialog(
