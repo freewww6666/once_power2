@@ -119,19 +119,24 @@ class _LogPreviewDialogState extends State<LogPreviewDialog> {
                   Flexible(
                     child: loading
                         ? const SizedBox.shrink()
-                        : SingleChildScrollView(
-                            child: Table(
-                              columnWidths: _columns,
-                              defaultVerticalAlignment:
-                                  TableCellVerticalAlignment.middle,
-                              border: TableBorder(
-                                horizontalInside: BorderSide(color: line),
-                                verticalInside: BorderSide(color: line),
+                        : ScrollConfiguration(
+                            // 滚轮压在表格线上很难看；这里内容可滚，但不画滚轮。
+                            behavior: ScrollConfiguration.of(context)
+                                .copyWith(scrollbars: false),
+                            child: SingleChildScrollView(
+                              child: Table(
+                                columnWidths: _columns,
+                                defaultVerticalAlignment:
+                                    TableCellVerticalAlignment.middle,
+                                border: TableBorder(
+                                  horizontalInside: BorderSide(color: line),
+                                  verticalInside: BorderSide(color: line),
+                                ),
+                                children: [
+                                  for (final RenameRecord record in records)
+                                    _row(context, record),
+                                ],
                               ),
-                              children: [
-                                for (final RenameRecord record in records)
-                                  _row(context, record),
-                              ],
                             ),
                           ),
                   ),

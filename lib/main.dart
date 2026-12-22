@@ -158,8 +158,15 @@ class MyApp extends ConsumerWidget {
       ],
       supportedLocales: context.supportedLocales,
       locale: context.locale,
-      builder: (BuildContext context, Widget? child) =>
-          NotificationBuilder(child: child ?? const SizedBox.shrink()),
+      builder: (BuildContext context, Widget? child) => ScrollbarTheme(
+        // 桌面端滚轮默认 8px，压在窄面板 / 表格上很粗。全局统一成细滚轮，和
+        // 下拉、树形组件里已经在用的细滚轮一致；hover 也不加粗，避免跳变。
+        data: ScrollbarThemeData(
+          thickness: WidgetStateProperty.all<double?>(6.0),
+          radius: const Radius.circular(4),
+        ),
+        child: NotificationBuilder(child: child ?? const SizedBox.shrink()),
+      ),
       home: const _StartupGate(child: HomeView()),
     );
   }

@@ -78,7 +78,9 @@ class const EasyAnchoredDropdown<T extends Object>({
         textStyle: textStyle,
         radius: AppNumber.radius,
         itemGap: 2,
-        itemHeight: AppNumber.widgetHeight - 4,
+        // 和右键菜单、普通下拉统一到 32：之前 -4 的 28 会在顶部筛选 / 排序
+        // 下拉和右键菜单之间露出一行高度差。
+        itemHeight: AppNumber.widgetHeight,
         itemPadding: .symmetric(horizontal: AppNumber.paddingMedium),
       ),
     );
