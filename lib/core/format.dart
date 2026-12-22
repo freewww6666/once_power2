@@ -91,3 +91,66 @@ String formatModifyDate(DateTime time) {
     },
   };
 }
+
+/// 把「修改」输入框里的日期串解析回 DateTime，和 [formatModifyDate] 对称。
+///
+/// 故意做得宽松：当前设置能生成的六种分隔符格式（含中文「年月日」）、紧凑
+/// 写法 `20261130`、`2026-11-30` 这类 ISO 写法，以及用户手输时只给到年 / 年月
+/// 的情况都认。认不出来返回 null，调用方据此决定弹窗用不用这个值。
+DateTime? parseModifyDate(String input) {
+  final String text = input.trim();
+  if (text.isEmpty) return null;
+
+  // 把所有数字段抽出来：- _ . 空格 或「年月日」都能一起处理。
+  final List<int> parts = <int>[];
+  for (final Match m in RegExp(r'\d+').allMatches(text)) {
+    final int? n = int.tryParse(m.group(0)!);
+    if (n != null) parts.add(n);
+  }
+  if (parts.isEmpty) return null;
+
+  late final int year;
+  late final int month;
+  late final int day;
+  if (parts.length >= 3) {
+    year = parts[0];
+    month = parts[1];
+    day = parts[2];
+  } else if (parts.length == 2) {
+    // 「2026 11」这种两段：给到年月，日补 1。
+    year = parts[0];
+    month = parts[1];
+    day = 1;
+  } else {
+    // 只有一段：按位数判断是 yyyyMMdd / yyyyMM / yyyy。
+    final String digits = parts.single.toString();
+    if (digits.length >= 8) {
+      year = int.parse(digits.substring(0, 4));
+      month = int.parse(digits.substring(4, 6));
+      day = int.parse(digits.substring(6, 8));
+    } else if (digits.length == 6) {
+      year = int.parse(digits.substring(0, 4));
+      month = int.parse(digits.substring(4, 6));
+      day = 1;
+    } else if (digits.length == 4) {
+      year = int.parse(digits);
+      month = 1;
+      day = 1;
+    } else {
+      return null;
+    }
+  }
+
+  if (year < 1 ||
+      year > 9999 ||
+      month < 1 ||
+      month > 12 ||
+      day < 1 ||
+      day > 31) {
+    return null;
+  }
+  final DateTime result = DateTime(year, month, day);
+  // DateTime 会把 2 月 30 日自动进位成 3 月 2 日，挡掉这种非法输入。
+  if (result.month != month || result.day != day) return null;
+  return result;
+}

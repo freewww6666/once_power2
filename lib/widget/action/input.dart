@@ -32,6 +32,11 @@ class const EasyInput({
 
   /// 自定义尾部控件（比如密钥输入框的「显示 / 隐藏」眼睛），排在最后。
   final Widget? suffix,
+
+  /// 输入框获得焦点时的按键回调（在 TextField 自己的快捷键之前）。
+  ///
+  /// 返回 [KeyEventResult.handled] 表示已处理；否则交给默认逻辑。
+  final KeyEventResult Function(KeyEvent event)? onKeyEvent,
   required final void Function(String) onChanged,
   final void Function()? onSuffixPressed,
   final void Function()? onSuffixLongPressed,
@@ -134,13 +139,18 @@ class _EasyInputState extends State<EasyInput> {
       ),
     );
 
-    if (widget.onBackspaceAtStart == null) return input;
-    // 退格在输入框内部删不到东西时（光标已经在开头）交给上层：比如把左侧
-    // 挂着的上传文件删掉。这个 Focus 只在事件冒泡时被问到，自己不拿焦点。
+    final bool hasBackspace = widget.onBackspaceAtStart != null;
+    final bool hasKeyEvent = widget.onKeyEvent != null;
+    if (!hasBackspace && !hasKeyEvent) return input;
+    // 这个 Focus 只在事件冒泡时被问到，自己不拿焦点。
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
       onKeyEvent: (FocusNode _, KeyEvent event) {
+        final KeyEventResult custom =
+            widget.onKeyEvent?.call(event) ?? KeyEventResult.ignored;
+        if (custom == KeyEventResult.handled) return KeyEventResult.handled;
+        if (!hasBackspace) return KeyEventResult.ignored;
         if (event is! KeyDownEvent) return KeyEventResult.ignored;
         if (event.logicalKey != LogicalKeyboardKey.backspace) {
           return KeyEventResult.ignored;
