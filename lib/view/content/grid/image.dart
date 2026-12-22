@@ -41,7 +41,7 @@ class ImageView extends ConsumerWidget {
     // 不能把「还没生成」落到 FileImage 上 —— 那次必然解码失败，会先闪一张错误图。
     if (file.needsCover) {
       final Uint8List? thumbnail = file.visual?.thumbnail;
-      if (thumbnail == null) return const LoadingImage(isPreview: false);
+      if (thumbnail == null) return const ImageLoading(isPreview: false);
       if (thumbnail.isEmpty) return ErrorImage(file: file.path);
       return Image.memory(
         thumbnail,
@@ -79,7 +79,7 @@ class ImageView extends ConsumerWidget {
     if (wasSynchronouslyLoaded) return child;
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 200),
-      child: frame != null ? child : const LoadingImage(isPreview: false),
+      child: frame != null ? child : const ImageLoading(isPreview: false),
     );
   }
 }

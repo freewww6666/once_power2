@@ -47,7 +47,7 @@ class PreviewImage extends ConsumerWidget {
   Widget _buildImage(BuildContext context, WidgetRef ref) {
     final Uint8List? cover = thumbnail;
     if (needsCover) {
-      if (cover == null) return const LoadingImage(isPreview: true);
+      if (cover == null) return const ImageLoading(isPreview: true);
       if (cover.isEmpty) return ErrorImage(isPreview: true, file: file);
       return _memory(context, ref, cover);
     }
@@ -83,7 +83,7 @@ class PreviewImage extends ConsumerWidget {
     bool wasSynchronouslyLoaded,
   ) {
     if (wasSynchronouslyLoaded) return child;
-    if (frame == null) child = const LoadingImage(isPreview: true);
+    if (frame == null) child = const ImageLoading(isPreview: true);
     return AnimatedSwitcher(duration: Duration.zero, child: child);
   }
 }

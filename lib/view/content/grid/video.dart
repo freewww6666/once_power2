@@ -27,10 +27,10 @@ class VideoView extends ConsumerWidget {
     );
     final Uint8List? thumbnail = bytes ?? file.visual?.thumbnail;
     final int cellWidth = ref.watch(viewImageWidthProvider);
-    if (thumbnail == null) return const LoadingImage(isPreview: false);
+    if (thumbnail == null) return const VideoLoading(isPreview: false);
 
     final Widget image = thumbnail.isEmpty
-        ? ErrorImage(file: file.path)
+        ? ErrorImage(file: file.path, isVideo: true)
         : ColoredBox(
             color: Colors.black,
             child: Stack(

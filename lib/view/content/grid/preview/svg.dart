@@ -30,7 +30,7 @@ class PreviewSvg extends ConsumerWidget {
           : SvgPicture.file(
               File(file),
               fit: BoxFit.scaleDown,
-              placeholderBuilder: (_) => const LoadingImage(isPreview: true),
+              placeholderBuilder: (_) => const ImageLoading(isPreview: true),
               errorBuilder: (context, _, _) {
                 markImageFailed(ref, context, id);
                 return ErrorImage(isPreview: true, file: file);

@@ -37,6 +37,8 @@ class PreviewVideo extends ConsumerStatefulWidget {
     required this.id,
     this.thumbnail,
     this.delayCover = false,
+    this.deferInit = false,
+    this.onReady,
   });
 
   final String file;
@@ -52,6 +54,14 @@ class PreviewVideo extends ConsumerStatefulWidget {
   /// 根本看不到封面，不会出现「封面一闪又变视频」。
   final bool delayCover;
 
+  /// 首开 Hero 飞行期间不创建播放器。Hero 飞行会用目标页的 child 另建一份
+  /// shuttle 子树，如果这边同时初始化，快加载的视频会在飞行里切一次、落地后
+  /// 又重建一次，看起来就是闪一下。等路由落地后再真正开始加载。
+  final bool deferInit;
+
+  /// 播放器就绪（成功初始化或失败）时回调，让父级撤掉垫底的上一张/封面。
+  final VoidCallback? onReady;
+
   @override
   ConsumerState<PreviewVideo> createState() => _PreviewVideoState();
 }
@@ -62,6 +72,7 @@ class _PreviewVideoState extends ConsumerState<PreviewVideo> {
   bool _disposed = false;
   bool _error = false;
   bool _capturing = false;
+  bool _started = false;
   int? _textureId;
   Duration _total = Duration.zero;
   Duration _current = Duration.zero;
@@ -80,6 +91,10 @@ class _PreviewVideoState extends ConsumerState<PreviewVideo> {
   /// 可能被新实例和自己的 dispose 各调一次，用同一个 Completer 合并。
   Future<void> _release() {
     final Completer<void> done = _released ??= Completer<void>();
+    if (!_started) {
+      if (!done.isCompleted) done.complete();
+      return done.future;
+    }
     final Future<void> initializing = _initializeFuture ?? Future<void>.value();
     initializing
         .timeout(const Duration(seconds: 5), onTimeout: () {})
@@ -105,11 +120,24 @@ class _PreviewVideoState extends ConsumerState<PreviewVideo> {
     _showCover = !widget.delayCover;
     if (widget.delayCover) {
       _coverTimer = Timer(_coverDelay, () {
-        if (mounted && !_controller.value.isInitialized) {
+        if (mounted && (!_started || !_controller.value.isInitialized)) {
           setState(() => _showCover = true);
         }
       });
     }
+    if (!widget.deferInit) _start();
+  }
+
+  @override
+  void didUpdateWidget(covariant PreviewVideo oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.deferInit && !_started) _start();
+  }
+
+  /// 真正创建播放器并开始初始化。首开时等路由落地（deferInit=false）才调。
+  void _start() {
+    if (_started || _disposed) return;
+    _started = true;
     final _PreviewVideoState? previous = _active;
     _active = this;
     runZonedGuarded(
@@ -135,11 +163,15 @@ class _PreviewVideoState extends ConsumerState<PreviewVideo> {
               }
               _controller.play().catchError((Object _) {});
               _total = _controller.value.duration;
-              if (mounted) setState(() {});
+              if (mounted) {
+                setState(() {});
+                widget.onReady?.call();
+              }
             })
             .catchError((Object _) {
               if (_disposed || !mounted) return;
               setState(() => _error = true);
+              widget.onReady?.call();
             });
       },
       (Object error, StackTrace stack) {
@@ -191,7 +223,7 @@ class _PreviewVideoState extends ConsumerState<PreviewVideo> {
   void dispose() {
     _disposed = true;
     _coverTimer?.cancel();
-    _controller.removeListener(_onVideoChanged);
+    if (_started) _controller.removeListener(_onVideoChanged);
     // 不在这里直接 dispose：新视频可能正等着这次释放，统一走 _release，
     // 完成后再把闸门交给它。
     unawaited(_release());
@@ -203,8 +235,10 @@ class _PreviewVideoState extends ConsumerState<PreviewVideo> {
     // 翻页转场期间旧 widget 还可能被父级重建一次，此时播放器已经交给
     // _release 拆掉了，绝不能再去拿它的 textureId 建 Texture。
     if (_disposed) return const SizedBox.expand();
-    if (_error) return ErrorImage(file: widget.file, isPreview: true);
-    if (!_controller.value.isInitialized) {
+    if (_error) {
+      return ErrorImage(file: widget.file, isPreview: true, isVideo: true);
+    }
+    if (!_started || !_controller.value.isInitialized) {
       if (_showCover) {
         final Uint8List? cover = widget.thumbnail;
         if (cover != null && cover.isNotEmpty) {
@@ -223,14 +257,16 @@ class _PreviewVideoState extends ConsumerState<PreviewVideo> {
       // 封面还没到点（或根本没有封面）时用加载图占位。延迟和封面一致，
       // 快加载的视频一帧占位都不会出现。
       return Center(
-        child: DelayedLoadingImage(
-          isPreview: true,
+        child: DelayedLoading(
           delay: _showCover ? Duration.zero : _coverDelay,
+          child: const VideoLoading(isPreview: true),
         ),
       );
     }
     if (_controller.value.hasError) {
-      return Center(child: ErrorImage(isPreview: true, file: widget.file));
+      return Center(
+        child: ErrorImage(isPreview: true, isVideo: true, file: widget.file),
+      );
     }
     return Column(
       mainAxisSize: .min,

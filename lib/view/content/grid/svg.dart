@@ -28,7 +28,7 @@ class SvgView extends ConsumerWidget {
         : SvgPicture.file(
             File(file.path),
             fit: BoxFit.contain,
-            placeholderBuilder: (_) => const LoadingImage(isPreview: false),
+            placeholderBuilder: (_) => const ImageLoading(isPreview: false),
             errorBuilder: (context, _, _) {
               markImageFailed(ref, context, file.id);
               return ErrorImage(file: file.path);

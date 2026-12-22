@@ -69,6 +69,11 @@ class _PreviewViewState extends ConsumerState<PreviewView> {
   /// 转场期间先不画左右箭头：Hero 把整块内容放大时箭头会提前冒出来，
   /// 看着像格子里的封面变成了纯色块。等路由动画结束再淡入。
   bool _showArrows = false;
+
+  /// 路由动画已结束（Hero 已落地）。视频在这之后才开始初始化，避开 Hero
+  /// 飞行期间 shuttle 子树另建播放器导致的「先播一下、落地又重建」闪烁。
+  bool _routeReady = false;
+
   Animation<double>? _routeAnimation;
 
   @override
@@ -77,17 +82,22 @@ class _PreviewViewState extends ConsumerState<PreviewView> {
     if (_routeAnimation != null) return;
     final Animation<double>? animation = ModalRoute.of(context)?.animation;
     if (animation == null) {
+      _routeReady = true;
       _showArrows = true;
       return;
     }
     _routeAnimation = animation;
     animation.addStatusListener(_onRouteStatus);
-    if (animation.isCompleted) _showArrows = true;
+    if (animation.isCompleted) {
+      _routeReady = true;
+      _showArrows = true;
+    }
   }
 
   void _onRouteStatus(AnimationStatus status) {
     if (status != AnimationStatus.completed || !mounted) return;
-    // 路由 200ms，Hero 飞行约 300ms：再留一小段，箭头不会压在飞行末尾。
+    // 落地即允许视频初始化；箭头再等一小段，不压在飞行末尾。
+    setState(() => _routeReady = true);
     Timer(const Duration(milliseconds: 60), () {
       if (mounted) setState(() => _showArrows = true);
     });
@@ -246,6 +256,36 @@ class _PreviewViewState extends ConsumerState<PreviewView> {
     setState(() => _previous = null);
   }
 
+  /// 新视频就绪（成功或失败）：撤掉垫底的上一张/封面。
+  void _onVideoReady() {
+    if (!mounted || _previous == null) return;
+    setState(() => _previous = null);
+  }
+
+  /// 垫底用的上一张。视频不能再建一个 PreviewVideo —— 会再抢一次解码器，
+  /// 新播放器还要等旧的拆完；这里只画它的封面图，等新视频就绪后撤掉。
+  Widget _previousLayer(FileInfo file) {
+    if (file.fileType == FileType.video) {
+      final Uint8List? cover =
+          ref.watch(
+            videoThumbnailsProvider.select(
+              (Map<String, Uint8List> all) => all[file.id],
+            ),
+          ) ??
+          file.visual?.thumbnail;
+      if (cover == null || cover.isEmpty) return const SizedBox.expand();
+      return SizedBox.expand(
+        child: Image.memory(
+          cover,
+          key: ValueKey(file.id),
+          fit: BoxFit.contain,
+          gaplessPlayback: true,
+        ),
+      );
+    }
+    return _preview(file, null);
+  }
+
   /// 视频 / svg / 位图各走各的渲染。key 用文件 id，切换文件时
   /// 淡入动画才认得出换了内容。
   Widget _preview(FileInfo file, Uint8List? videoCover) {
@@ -258,6 +298,9 @@ class _PreviewViewState extends ConsumerState<PreviewView> {
         // 翻页后由 PreviewVideo 延迟画它，视频快就直接看到视频。
         thumbnail: videoCover ?? file.visual?.thumbnail,
         delayCover: _switched,
+        // 首开时等 Hero 落地再初始化，避免飞行中先播一遍、落地又重建。
+        deferInit: !_routeReady,
+        onReady: _onVideoReady,
       );
     }
     if (file.isSvg) {
@@ -330,16 +373,25 @@ class _PreviewViewState extends ConsumerState<PreviewView> {
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
-                      if (_previous != null) _preview(_previous!, null),
+                      if (_previous != null) _previousLayer(_previous!),
                       // 首次打开（_switched=false）不淡入：Hero 已经负责
                       // 从格子封面飞过来的转场，这里再叠一层 0→1 会在飞行
                       // 途中透出黑底，看着像图闪一下。翻页才需要淡入垫图。
+                      // 视频翻页也不淡入：垫底层只是上一张的封面，视频就绪后
+                      // 整层替换，透明渐变更容易闪。
                       TweenAnimationBuilder<double>(
                         key: ValueKey(current.id),
-                        tween: Tween<double>(begin: _switched ? 0 : 1, end: 1),
+                        tween: Tween<double>(
+                          begin: _switched && current.fileType != FileType.video
+                              ? 0
+                              : 1,
+                          end: 1,
+                        ),
                         duration: const Duration(milliseconds: 150),
                         curve: Curves.easeOut,
-                        onEnd: _onFadeEnd,
+                        onEnd: current.fileType == FileType.video
+                            ? null
+                            : _onFadeEnd,
                         builder: (
                           BuildContext context,
                           double opacity,

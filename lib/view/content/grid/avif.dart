@@ -45,7 +45,7 @@ class AvifView extends ConsumerWidget {
                 duration: const Duration(milliseconds: 200),
                 child: frame != null
                     ? child
-                    : const LoadingImage(isPreview: false),
+                    : const ImageLoading(isPreview: false),
               );
             },
           );

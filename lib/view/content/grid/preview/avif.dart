@@ -38,7 +38,7 @@ class PreviewAvif extends ConsumerWidget {
               },
               frameBuilder: (_, child, frame, wasSynchronouslyLoaded) {
                 if (wasSynchronouslyLoaded) return child;
-                if (frame == null) child = const LoadingImage(isPreview: true);
+                if (frame == null) child = const ImageLoading(isPreview: true);
                 return AnimatedSwitcher(duration: Duration.zero, child: child);
               },
             ),
