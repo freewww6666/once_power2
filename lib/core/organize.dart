@@ -14,6 +14,7 @@ import 'package:once_power/core/notification.dart';
 import 'package:once_power/core/select.dart';
 import 'package:once_power/core/stats.dart';
 import 'package:once_power/core/update/normal.dart' show dateOf;
+import 'package:once_power/core/update/update.dart' show updateNameBy;
 import 'package:once_power/enmu/date.dart';
 import 'package:once_power/enmu/organize.dart';
 import 'package:once_power/model/notification.dart';
@@ -39,6 +40,12 @@ bool _cancelled = false;
 /// 不会搬到一半才发现后面没目标；然后逐个搬，进度和用时和读取、重命名共用
 /// 同一套（通知卡 + 底部「用时」）。
 Future<void> organize(WidgetRef ref) async {
+  // await 之后 ref.context 可能已失效，先把 container 抓在手里：收尾要用它
+  // 重算预览表（和重命名一样）。
+  final ProviderContainer container = ProviderScope.containerOf(
+    ref.context,
+    listen: false,
+  );
   // 读取还没走完时列表只有一半：这时整理只会搬先到的那些，后到的留在原地，
   // 看起来就像「有的文件没动」。
   if (ref.read(scanProvider).running) {
@@ -174,6 +181,10 @@ Future<void> organize(WidgetRef ref) async {
       if (moved.containsKey(file.id)) history.putIfAbsent(file.id, file.path);
     }
     notifier.applyMoved(moved);
+    // 文件已经落到新文件夹，按新 folder 重算预览表：搬成功的那些目标现在
+    // 等于当前文件夹，会被 put() 排除，列表不再显示成「待搬 / 主题色」。
+    // 不重算的话预览表留着搬前的旧目标，文件夹列就一直标着主题色。
+    updateNameBy(container);
     // 统计只算真正搬走的：目标建不出来 / 搬失败的那几条还在原地。
     unawaited(
       AppStats.record(StatAction.organize, <String>[

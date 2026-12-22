@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 import 'package:once_power/constant/number.dart';
 import 'package:once_power/core/select.dart';
 import 'package:once_power/enmu/app.dart';
@@ -23,6 +24,11 @@ class ContentListItem extends ConsumerWidget {
   /// 与旧值相等时置灰，改动了就用主题色强调。与实例无关，故为 static。
   static Color color(ThemeData theme, bool value) =>
       value ? Colors.grey : theme.colorScheme.primary;
+
+  /// 两个文件夹路径是否指向同一处。和 planOrganizeFolders 的 put() 用同一套
+  /// 归一化比较，保证「目标=当前」时不误判成改动。
+  static bool _sameFolder(String a, String b) =>
+      p.equals(p.normalize(a), p.normalize(b));
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -52,12 +58,19 @@ class ContentListItem extends ConsumerWidget {
     // 也不能套交换开关 —— 否则唯一可见的一列反而显示成了新名。
     Widget newLabel = originalLabel;
     if (!isDateMode) {
+      // 没进预览表 = 这条文件不搬，显示当前文件夹且不强调。
+      // 进了表也按值比一次：只有目标真的和当前文件夹不同才是主题色，避免
+      // 整理后预览表残留旧值时误标（整理完会重算，这里再兜一层）。
+      final String shownFolder = targetFolder.isEmpty
+          ? file.folder
+          : targetFolder;
+      final bool folderChanged =
+          targetFolder.isNotEmpty && !_sameFolder(shownFolder, file.folder);
       newLabel = isOrganize
           ? EasyAdvanceText(
-              // 没进预览表 = 这条文件不搬，显示当前文件夹。
-              targetFolder.isEmpty ? file.folder : targetFolder,
+              shownFolder,
               style: textStyle.copyWith(
-                color: targetFolder.isEmpty ? null : theme.colorScheme.primary,
+                color: folderChanged ? theme.colorScheme.primary : null,
               ),
             )
           : EasyAdvanceText(
