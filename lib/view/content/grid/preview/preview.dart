@@ -42,6 +42,8 @@ class _PreviewViewState extends ConsumerState<PreviewView> {
 
   /// 是否翻过页。首次打开要靠封面接住 Hero 转场；翻页后视频常常几十毫秒
   /// 就初始化完，先闪一张封面反而怪，这时让封面延迟出现。
+  /// 同时用它跳过首次淡入：首开时图片若从透明淡入，会和 Hero 飞行叠加，
+  /// 飞行期间透出黑底，看着像闪一下。
   bool _switched = false;
 
   /// 上一张：淡入新图时垫在底下并保持不透明，避免交叉淡化时透出黑底。
@@ -328,20 +330,21 @@ class _PreviewViewState extends ConsumerState<PreviewView> {
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
-                      if (_previous != null)
-                        _preview(_previous!, null),
+                      if (_previous != null) _preview(_previous!, null),
+                      // 首次打开（_switched=false）不淡入：Hero 已经负责
+                      // 从格子封面飞过来的转场，这里再叠一层 0→1 会在飞行
+                      // 途中透出黑底，看着像图闪一下。翻页才需要淡入垫图。
                       TweenAnimationBuilder<double>(
                         key: ValueKey(current.id),
-                        tween: Tween<double>(begin: 0, end: 1),
+                        tween: Tween<double>(begin: _switched ? 0 : 1, end: 1),
                         duration: const Duration(milliseconds: 150),
                         curve: Curves.easeOut,
                         onEnd: _onFadeEnd,
-                        builder:
-                            (
-                              BuildContext context,
-                              double opacity,
-                              Widget? child,
-                            ) => Opacity(opacity: opacity, child: child),
+                        builder: (
+                          BuildContext context,
+                          double opacity,
+                          Widget? child,
+                        ) => Opacity(opacity: opacity, child: child),
                         child: _preview(current, videoCover),
                       ),
                     ],
