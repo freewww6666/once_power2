@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:once_power/constant/key.dart';
 import 'package:once_power/constant/l10n.dart';
 import 'package:once_power/core/busy.dart';
+import 'package:once_power/core/file_move.dart' show clipFileName;
 import 'package:once_power/core/log.dart';
 import 'package:once_power/core/notification.dart';
 import 'package:once_power/core/stats.dart';
@@ -191,9 +192,7 @@ String _fullName(String name, String ext) => ext.isEmpty ? name : '$name.$ext';
 /// Windows 的路径总长有限制，原名本来就很长时，再拼上 id 和时间戳会直接
 /// 失败。后缀放在最后，系统仍按原来的类型处理这个文件。
 String _tempPath(FileInfo file) {
-  final String stem = file.name.length > 32
-      ? file.name.substring(0, 32)
-      : file.name;
+  final String stem = clipFileName(file.name, 32);
   final String temp =
       '$stem.${sanitizeName(file.id)}.'
       '${DateTime.now().millisecondsSinceEpoch}.once-power.tmp';

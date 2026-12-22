@@ -2,6 +2,24 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+/// 截取文件名前缀用作临时名：按 UTF-16 长度限长，但不把代理对从中间切开。
+///
+/// 不能直接 `substring(0, n)`：emoji、数学字母（如 `𝙡`）等在 UTF-16 里占两个
+/// 码元，切在中间会留下孤立代理项，转成系统路径时变成 U+FFFD，重命名直接报
+/// `Invalid argument`。整码点地取，超限就停在它前面。
+String clipFileName(String name, int maxUnits) {
+  if (name.length <= maxUnits) return name;
+  final StringBuffer buffer = StringBuffer();
+  int units = 0;
+  for (final int rune in name.runes) {
+    final int width = rune > 0xFFFF ? 2 : 1;
+    if (units + width > maxUnits) break;
+    buffer.writeCharCode(rune);
+    units += width;
+  }
+  return buffer.toString();
+}
+
 /// 搬动时的字节进度：已复制多少、这个文件总共多少。
 typedef MoveProgress = void Function(int copied, int size);
 

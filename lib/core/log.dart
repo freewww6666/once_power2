@@ -486,7 +486,7 @@ Future<Object?> _rename(String from, String to) async {
 
 String _tempPath(String path) {
   final String base = p.basename(path);
-  final String stem = base.length > 32 ? base.substring(0, 32) : base;
+  final String stem = clipFileName(base, 32);
   final int stamp = DateTime.now().microsecondsSinceEpoch;
   return p.join(p.dirname(path), '$stem.$stamp.once-power.restore.tmp');
 }
